@@ -1,5 +1,5 @@
 // Offline cache for the AI-Viewer. Raise VERSION whenever a file changes.
-const VERSION = 'aiv-1';
+const VERSION = 'aiv-2';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest',
   'lib/pdf.min.js', 'lib/pdf.worker.min.js', 'lib/pdf-lib.min.js', 'lib/fzstd.min.js',

@@ -62,12 +62,21 @@ svg{display:block;flex:none}
 /* viewer */
 #view{flex:1;overflow:auto;position:relative;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y}
 #view[hidden]{display:none}
-#pages{padding:16px 16px 96px;transform-origin:0 0;width:max-content;min-width:100%}
+#pages[hidden],#lpages[hidden]{display:none}
+#pages,#lpages{padding:16px 16px 96px;transform-origin:0 0;width:max-content;min-width:100%}
 .doc h2{font-size:18px;font-weight:800;margin:8px 0 12px;padding-left:2px}
 .doc+.doc{margin-top:28px}
 .list .sheet{display:block;width:max-content;min-width:100%}
 .list .pg{margin:0 auto 24px}
-.grid-mode #pages{width:100%}
+.grid-mode #pages,.grid-mode #lpages{width:100%}
+.lbanner{background:var(--bar);color:var(--barink);border-radius:14px;padding:14px 16px;max-width:min(640px,calc(100vw - 32px));margin:0 auto 18px;display:grid;gap:10px}
+.lbanner strong{display:block;font-size:17px;font-weight:800}
+.lbanner span{font-size:14px;line-height:1.4}
+.lbtns{display:flex;gap:8px;flex-wrap:wrap}
+.lbtns button{color:var(--barink)}
+.lbtns button.pri{background:var(--btn);color:var(--btnink)}
+#lview.on{background:var(--btn);color:var(--btnink)}
+#layers.lm{outline:3px solid #ffd6e0;outline-offset:-3px}
 .grid-mode .sheet{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(var(--col,170px),100%),1fr));gap:18px 14px;align-items:start}
 .grid-mode .pg{cursor:zoom-in}
 .pg{margin:0}
@@ -200,7 +209,7 @@ figcaption{font-size:13px;font-weight:600;color:var(--muted);text-align:center;p
   </section>
 </main>
 
-<div id="view" hidden><div id="pages" class="list"></div></div>
+<div id="view" hidden><div id="pages" class="list"></div><div id="lpages" class="list" hidden></div></div>
 
 <div id="nav" hidden>
   <button id="prev" aria-label="Vorherige Zeichenfläche"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M12.5 4l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
@@ -212,6 +221,7 @@ figcaption{font-size:13px;font-weight:600;color:var(--muted);text-align:center;p
 <div id="lsheet" hidden role="dialog" aria-modal="true" aria-labelledby="lsheett">
   <div class="panel">
     <div class="ph"><h2 id="lsheett">Ebenen</h2><button id="lclose" aria-label="Ebenen schließen"><svg width="16" height="16" viewBox="0 0 16 16"><path d="M3 3l10 10M13 3L3 13" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button></div>
+    <div class="pbar" id="lviewbar"><button id="lview">Vorschau: jede Ebene als eigene Seite</button></div>
     <div class="exp" id="exp" hidden><button id="xeach" class="pri"><span><b>Jede Ebene als eigene Seite</b><small>Eine PDF, jede Ebene jeder Zeichenfläche auf einer eigenen Seite – auch die versteckten</small></span></button><button id="xall"><span><b id="xallt">Alle Ebenen zusammen</b><small id="xalls">Pro Zeichenfläche eine Seite, alle Ebenen eingeblendet</small></span></button></div>
     <div class="pbar" id="lbar"><button id="lon">Alle einblenden</button><button id="loff">Alle ausblenden</button><button id="lreset">Wie gespeichert</button></div>
     <div class="llist" id="llist"></div>
@@ -232,14 +242,15 @@ figcaption{font-size:13px;font-weight:600;color:var(--muted);text-align:center;p
 <script>
 {
 const $=id=>document.getElementById(id);
-const view=$('view'),pagesEl=$('pages'),start=$('start'),fileIn=$('file');
+const view=$('view'),start=$('start'),fileIn=$('file');
+let pagesEl=$('pages');
 const lib=window.pdfjsLib;
 const PDFLIB='lib/pdf-lib.min.js';
 const ZSTD='lib/fzstd.min.js';
 const ICON_GRID='<svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor"><rect x="2" y="2" width="7" height="7" rx="1.5"/><rect x="11" y="2" width="7" height="7" rx="1.5"/><rect x="2" y="11" width="7" height="7" rx="1.5"/><rect x="11" y="11" width="7" height="7" rx="1.5"/></svg>';
 const ICON_LIST='<svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor"><rect x="4" y="1.5" width="12" height="7.5" rx="1.5"/><rect x="4" y="11" width="12" height="7.5" rx="1.5"/></svg>';
 
-let sources=[],layerSets=[],docs=[],pages=[],zoom=1,mode='list',maxW=1,only=-1,cur=0,restore=null;
+let basePages=[],layerPages=null,layerMode=false,sources=[],layerSets=[],docs=[],pages=basePages,zoom=1,mode='list',maxW=1,only=-1,cur=0,restore=null;
 try{const s=JSON.parse(localStorage.getItem('aiv')||'{}');if(s.zoom>0)zoom=s.zoom;if(s.mode)mode=s.mode}catch(e){}
 const savePrefs=()=>{try{localStorage.setItem('aiv',JSON.stringify({zoom,mode}))}catch(e){}};
 if(lib)lib.GlobalWorkerOptions.workerSrc='lib/pdf.worker.min.js';
@@ -502,9 +513,10 @@ function showMissingHint(){
 
 function clear(){
   layerSets=[];sources=[];closeLayers();
-  for(const p of pages){release(p);obs.unobserve(p.el)}
+  for(const p of[...basePages,...(layerPages||[])]){release(p);obs.unobserve(p.el)}
+  leaveLayerMode(true);layerPages=null;$('lpages').textContent='';
   vis.clear();for(const d of docs)try{d.destroy()}catch(e){}
-  docs=[];pages=[];maxW=1;only=-1;hintShown=false;pagesEl.textContent='';$('plist').textContent='';
+  docs=[];pages=basePages=[];maxW=1;only=-1;hintShown=false;pagesEl.textContent='';$('plist').textContent='';
 }
 
 async function openFiles(list,keep){
@@ -561,7 +573,7 @@ async function openFiles(list,keep){
       for(let k=0;k<items.length;k++){
         const it=items[k];
         const pg=it.pg||await pdf.getPage(it.i);
-        const p={pg,vb:it.vb||null,name:it.name,n:k+1,of:items.length,ai,rw:0,file:f.name,cfg,src:si};
+        const p={pg,vb:it.vb||null,name:it.name,n:k+1,of:items.length,ai,rw:0,file:f.name,cfg,src:si,pdf};
         const v=viewport(p,1);p.w=v.width;p.h=v.height;
         maxW=Math.max(maxW,p.w);
         p.el=makeEl(p);sheet.append(p.el);pages.push(p);
@@ -610,7 +622,7 @@ async function thumbs(run){
     await renderInto(p,p.thc,140,1.6e5,'ttask');
   }
 }
-function openSheet(){if(!pages.length)return;lastFocus=document.activeElement;updateExport();buildMenu();$('sheet').hidden=false;thumbs(++thumbRun);const on=$('plist').querySelector('.on,[aria-current]');(on||$('sclose')).focus({preventScroll:false});if(on)on.scrollIntoView({block:'center'})}
+function openSheet(){if(!pages.length)return;lastFocus=document.activeElement;$('sheett').textContent=layerMode?'Seiten der Ebenen-Vorschau':'Zeichenflächen';updateExport();buildMenu();$('sheet').hidden=false;thumbs(++thumbRun);const on=$('plist').querySelector('.on,[aria-current]');(on||$('sclose')).focus({preventScroll:false});if(on)on.scrollIntoView({block:'center'})}
 function closeSheet(){if($('sheet').hidden)return;$('sheet').hidden=true;thumbRun++;for(const p of pages){if(p.ttask){p.ttask.cancel();p.ttask=null}if(p.thc){p.thc.width=0;p.thc=null;p.thb=null}}$('plist').textContent='';lastFocus?.focus?.()}
 
 $('menu').addEventListener('click',openSheet);
@@ -643,6 +655,8 @@ function layerRows(set,order,depth,out,seen){
 }
 function buildLayers(){
   updateExport();
+  $('lviewbar').hidden=!layerSets.length;
+  $('lview').textContent=layerMode?'Zurück zur normalen Ansicht':'Vorschau: jede Ebene als eigene Seite';$('lview').classList.toggle('on',!layerMode);
   const ll=$('llist');ll.textContent='';
   $('lbar').hidden=!layerSets.length;
   if(!layerSets.length){
@@ -676,6 +690,71 @@ function refreshLayers(){
 let lFocus=null;
 function openLayers(){if(!pages.length)return;lFocus=document.activeElement;buildLayers();$('lsheet').hidden=false;$('lclose').focus()}
 function closeLayers(){if($('lsheet').hidden)return;$('lsheet').hidden=true;lFocus?.focus?.()}
+
+
+/* ---------- preview: every layer on its own page, as in the exported PDF ---------- */
+function leaveLayerMode(silent){
+  if(!layerMode)return;
+  layerMode=false;$('lpages').hidden=true;$('pages').hidden=false;
+  pagesEl=$('pages');pages=basePages;only=-1;$('layers').classList.remove('lm');
+  if(!silent){layout();view.scrollTop=0;view.scrollLeft=0}
+}
+async function enterLayerMode(){
+  if(busy||!basePages.length)return;
+  closeLayers();closeSheet();
+  if(!layerSets.length){showBusy('Diese Datei enthält keine Ebenen, die die App trennen kann. Tippe auf das Ebenen-Symbol, dort steht, wie du die Datei richtig speicherst.',null,true);return}
+  if(!layerPages){
+    busy=true;
+    try{
+      showBusy('Ebenen werden vorbereitet …',0);
+      const cand=[];
+      for(const p of basePages){
+        if(p.empty)continue;
+        const st=layerSets.find(x=>x.cfg===p.cfg);
+        if(!st){cand.push({p});continue}
+        const g=st.cfg.getGroups()||{},ids=Object.keys(g);
+        for(const id of ids)cand.push({p,id,ids,lname:g[id].name||'Ebene ohne Namen'});
+      }
+      const items=[];let emptyN=0;
+      for(let i=0;i<cand.length;i++){
+        const c=cand[i];let cfg=c.p.cfg;
+        if(c.id){
+          cfg=await c.p.pdf.getOptionalContentConfig();
+          for(const k of c.ids)cfg.setVisibility(k,k===c.id);
+          const sc=Math.min(1,160/Math.max(c.p.w,c.p.h)),vp=viewport(c.p,sc);
+          const cv=document.createElement('canvas');cv.width=Math.max(1,Math.ceil(vp.width));cv.height=Math.max(1,Math.ceil(vp.height));
+          const x=cv.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,cv.width,cv.height);
+          await c.p.pg.render({canvasContext:x,viewport:vp,optionalContentConfigPromise:Promise.resolve(cfg)}).promise;
+          const blank=isBlank(cv);cv.width=0;
+          if(blank){emptyN++;continue}
+        }
+        items.push({pg:c.p.pg,vb:c.p.vb,w:c.p.w,h:c.p.h,cfg,ai:c.p.ai,file:c.p.file,src:c.p.src,pdf:c.p.pdf,rw:0,empty:false,name:label(c.p)+(c.id?' – '+c.lname:'')});
+        showBusy('Ebenen werden vorbereitet … '+(i+1)+' von '+cand.length,(i+1)/cand.length);
+      }
+      const el=$('lpages');el.textContent='';
+      const bar=document.createElement('div');bar.className='lbanner';
+      const tx=document.createElement('div');
+      const t1=document.createElement('strong');t1.textContent='Vorschau: jede Ebene als eigene Seite';
+      const t2=document.createElement('span');t2.textContent='So sieht die PDF „Jede Ebene als eigene Seite“ aus: '+items.length+(items.length===1?' Seite':' Seiten')+'.'+(emptyN?' '+emptyN+(emptyN===1?' leere Ebene ist':' leere Ebenen sind')+' weggelassen.':'');
+      tx.append(t1,t2);
+      const bt=document.createElement('div');bt.className='lbtns';
+      const b1=document.createElement('button');b1.className='pri';b1.textContent='Als PDF speichern';b1.hidden=!dlNs;b1.addEventListener('click',exportEach);
+      const b2=document.createElement('button');b2.textContent='Zurück zur normalen Ansicht';b2.addEventListener('click',()=>leaveLayerMode());
+      bt.append(b1,b2);bar.append(tx,bt);
+      const sec=document.createElement('section');sec.className='doc';
+      const sheet=document.createElement('div');sheet.className='sheet';sec.append(sheet);
+      el.append(bar,sec);
+      items.forEach((q,k)=>{q.n=k+1;q.of=items.length;q.el=makeEl(q);sheet.append(q.el)});
+      layerPages=items;hideBusy();
+    }catch(e){busy=false;showBusy('Die Vorschau konnte nicht erstellt werden ('+(e&&e.message||e)+').',null,true);return}
+    busy=false;
+  }
+  layerMode=true;$('pages').hidden=true;$('lpages').hidden=false;
+  pagesEl=$('lpages');pages=layerPages;only=-1;$('layers').classList.add('lm');
+  layout();view.scrollTop=0;view.scrollLeft=0;
+  for(const q of layerPages)obs.observe(q.el);
+}
+$('lview').addEventListener('click',()=>layerMode?leaveLayerMode():enterLayerMode());
 
 /* ---------- export to PDF ---------- */
 let dlNs=true,busy=false,pendingFile=null;
@@ -712,6 +791,7 @@ $('busysave').addEventListener('click',async()=>{
 });
 
 async function exportAll(){
+  const pages=basePages;
   if(busy||!pages.length)return;busy=true;closeLayers();closeSheet();
   try{
     showBusy('PDF wird erstellt …',0);
@@ -760,6 +840,7 @@ async function exportAll(){
 }
 
 async function exportEach(){
+  const pages=basePages;
   if(busy||!pages.length)return;
   if(!layerSets.length)return exportAll();
   busy=true;closeLayers();closeSheet();
