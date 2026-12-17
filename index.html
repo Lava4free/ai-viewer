@@ -1,0 +1,923 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#00a86b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="AI-Viewer">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<title>AI-Viewer</title>
+<style>
+@font-face{font-family:'Schibsted Grotesk';font-style:normal;font-weight:400 800;font-display:swap;src:url(fonts/schibsted-latin-ext.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:'Schibsted Grotesk';font-style:normal;font-weight:400 800;font-display:swap;src:url(fonts/schibsted-latin.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+:root{color-scheme:light dark;
+--bg:light-dark(#ffd6e0,#04140d);--ink:light-dark(#0b0b0b,#e6f4ec);--muted:light-dark(#5a4148,#93b5a4);
+--bar:light-dark(#00a86b,#0a2a1c);--barink:light-dark(#04140d,#e6f4ec);
+--btn:light-dark(#04140d,#00a86b);--btnink:light-dark(#fff,#04140d);
+--chip:light-dark(rgba(4,20,13,.12),rgba(255,255,255,.09));--card:light-dark(#fff,#0c2419)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Schibsted Grotesk",system-ui,-apple-system,sans-serif;overflow:hidden;display:flex;flex-direction:column;height:100dvh}
+button,.btn{font-weight:600;font-size:15px;line-height:1;font-family:inherit;border:0;border-radius:10px;min-height:44px;min-width:44px;padding:0 12px;background:var(--chip);color:var(--barink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;-webkit-tap-highlight-color:transparent}
+button:focus-visible,.btn:focus-visible,.big:focus-visible{outline:3px solid var(--btn);outline-offset:2px}
+button:active,.btn:active{transform:scale(.96)}
+button[hidden],.btn[hidden]{display:none}
+svg{display:block;flex:none}
+.vh{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;clip:rect(0 0 0 0)}
+
+#bar{background:var(--bar);color:var(--barink);display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:8px 12px;flex:none;z-index:2}
+.ttl{display:flex;align-items:center;gap:10px;flex:1 1 200px;overflow:hidden}
+.ttl strong{font-weight:800;font-size:20px;letter-spacing:-.01em;white-space:nowrap}
+#name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:15px;opacity:.85;flex:1}
+.tools{display:flex;align-items:center;gap:6px}
+.tools[hidden]{display:none}
+#menu{background:var(--btn);color:var(--btnink);font-variant-numeric:tabular-nums;white-space:nowrap}
+#zv{min-width:62px;font-variant-numeric:tabular-nums}
+#status{flex-basis:100%;font-size:13px;opacity:.85;margin-top:-2px}
+#status:empty{display:none}
+@media(max-width:560px){#bar{padding:6px 8px}.tools{flex:1 1 100%;gap:4px}.tools button{padding:0 8px}#menu{flex:1;justify-content:flex-start}#zv{min-width:54px}.wide{display:none}}
+
+/* start screen */
+#start{flex:1;overflow:auto;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}
+#start[hidden]{display:none}
+.hero{background:var(--bar);color:var(--barink);padding:clamp(24px,6vw,72px);display:flex;flex-direction:column;justify-content:center;gap:18px}
+.hero h1{font-weight:800;font-size:clamp(34px,6vw,52px);line-height:1.05;letter-spacing:-.02em;margin:0;max-width:14ch}
+.hero p{margin:0;max-width:44ch;font-size:17px}
+.big{align-self:flex-start;background:var(--btn);color:var(--btnink);font:800 19px/1 "Schibsted Grotesk",system-ui,sans-serif;padding:20px 28px;border-radius:14px;cursor:pointer;display:inline-flex;gap:10px;align-items:center}
+.small{font-size:14px!important;opacity:.85}
+.art{padding:clamp(24px,5vw,56px);display:flex;flex-direction:column;justify-content:center;gap:24px}
+.art svg{width:100%;max-width:460px;height:auto;margin:0 auto}
+.steps{margin:0;padding:0;list-style:none;display:grid;gap:12px;max-width:460px;margin-inline:auto;width:100%}
+.steps li{display:grid;grid-template-columns:36px 1fr;gap:12px;align-items:start}
+.steps b{width:36px;height:36px;border-radius:50%;background:var(--btn);color:var(--btnink);display:grid;place-items:center;font-weight:800}
+.note{max-width:460px;margin:0 auto;font-size:14px;color:var(--muted)}
+@media(max-width:760px){#start{grid-template-columns:1fr}.hero{padding-block:36px}}
+
+/* viewer */
+#view{flex:1;overflow:auto;position:relative;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y}
+#view[hidden]{display:none}
+#pages{padding:16px 16px 96px;transform-origin:0 0;width:max-content;min-width:100%}
+.doc h2{font-size:18px;font-weight:800;margin:8px 0 12px;padding-left:2px}
+.doc+.doc{margin-top:28px}
+.list .sheet{display:block;width:max-content;min-width:100%}
+.list .pg{margin:0 auto 24px}
+.grid-mode #pages{width:100%}
+.grid-mode .sheet{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(var(--col,170px),100%),1fr));gap:18px 14px;align-items:start}
+.grid-mode .pg{cursor:zoom-in}
+.pg{margin:0}
+.pg[hidden],.doc[hidden]{display:none}
+.box{background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.18),0 6px 22px rgba(0,0,0,.12);position:relative;overflow:hidden}
+.box canvas{width:100%;height:100%;display:block}
+.box:not(.done)::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,#fff 30%,#f3eef0 50%,#fff 70%);background-size:300% 100%;animation:sh 1.4s linear infinite}
+@keyframes sh{to{background-position:-300% 0}}
+.miss{position:absolute;inset:0;display:grid;place-items:center;padding:8%;text-align:center;color:#5a4148;font-size:clamp(12px,2.6vw,15px);line-height:1.35;background:repeating-linear-gradient(45deg,#fff 0 14px,#fdf1f4 14px 28px)}
+.miss b{display:block;color:#04140d;font-size:1.1em;margin-bottom:4px}
+figcaption{font-size:13px;font-weight:600;color:var(--muted);text-align:center;padding-top:8px;font-variant-numeric:tabular-nums}
+.err{background:var(--card);border-radius:14px;padding:20px;max-width:560px;margin:0 auto}
+.err strong{display:block;font-size:18px;margin-bottom:6px}
+.err p{margin:6px 0 0}
+.hint{background:var(--card);border-radius:14px;padding:14px 16px;max-width:min(640px,calc(100vw - 32px));margin:0 auto 18px;font-size:14px;line-height:1.45}
+.hint strong{display:block;font-size:15px;margin-bottom:2px}
+
+/* single artboard navigation */
+#nav{position:fixed;left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;align-items:center;gap:4px;padding:5px;border-radius:16px;background:var(--btn);color:var(--btnink);box-shadow:0 8px 28px rgba(0,0,0,.25);z-index:5;max-width:calc(100% - 24px)}
+#nav[hidden]{display:none}
+#nav button{background:transparent;color:inherit}
+#navl{font-weight:600;font-size:14px;padding:0 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:46vw;font-variant-numeric:tabular-nums}
+#all{background:rgba(255,255,255,.16)!important}
+
+/* artboard menu */
+#sheet{position:fixed;inset:0;z-index:8;display:flex;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.38)}
+#sheet[hidden],#lsheet[hidden]{display:none}
+#lsheet{position:fixed;inset:0;z-index:8;display:flex;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.38)}
+@media(min-width:760px){#lsheet{align-items:center}}
+.llist{overflow:auto;padding:8px 14px 18px;overscroll-behavior:contain}
+.llist h3{font-size:14px;font-weight:800;margin:14px 0 4px;color:var(--muted)}
+.ly{display:flex;align-items:center;gap:12px;min-height:52px;padding:6px 4px;border-bottom:1px solid var(--chip);cursor:pointer}
+.ly span{flex:1;font-size:16px;font-weight:600;line-height:1.25;overflow-wrap:anywhere}
+.ly.grp span{font-weight:800}
+.ly input{appearance:none;-webkit-appearance:none;flex:none;width:52px;height:32px;border-radius:16px;background:var(--chip);position:relative;margin:0;cursor:pointer;transition:background .15s}
+.ly input::after{content:"";position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .15s}
+.ly input:checked{background:#00a86b}
+.ly input:checked::after{transform:translateX(20px)}
+.ly input:focus-visible{outline:3px solid var(--btn);outline-offset:2px}
+.exp{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;padding:12px 14px 4px}
+.exp[hidden]{display:none}
+.exp button{color:var(--ink);justify-content:flex-start;padding:10px 14px;line-height:1.25;text-align:left}
+.exp button.pri{background:var(--btn);color:var(--btnink)}
+.exp button b{display:block;font-size:15px}
+.exp button small{display:block;font-size:12px;font-weight:400;opacity:.8;margin-top:2px}
+#busy{position:fixed;inset:0;z-index:10;display:grid;place-items:center;background:rgba(0,0,0,.45);padding:20px}
+#busy[hidden]{display:none}
+#busy .bx{background:var(--bg);color:var(--ink);border-radius:18px;padding:22px;width:min(420px,100%);display:grid;gap:14px}
+#busyt{font-weight:600;font-size:16px;line-height:1.4}
+#busy .bar{height:10px;border-radius:5px;background:var(--chip);overflow:hidden}
+#busy .bar[hidden]{display:none}
+#busyp{display:block;height:100%;width:0;background:#00a86b;transition:width .2s}
+#busyok{background:var(--btn);color:var(--btnink);justify-self:end}
+.brow{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.brow button[hidden]{display:none}
+#busysave{background:var(--btn);color:var(--btnink)}
+#busycancel{color:var(--ink)}
+#bar{padding-top:max(8px,env(safe-area-inset-top));padding-left:max(12px,env(safe-area-inset-left));padding-right:max(12px,env(safe-area-inset-right))}
+.panel{padding-bottom:env(safe-area-inset-bottom)}
+.install{max-width:460px;margin:0 auto;width:100%;background:var(--card);border-radius:14px;padding:14px 16px;font-size:15px;line-height:1.45}
+.install[hidden]{display:none}
+.install strong{display:block;font-size:16px;margin-bottom:4px}
+.lnone{padding:16px 4px;font-size:15px;line-height:1.5}
+.lnone strong{display:block;font-size:17px;margin-bottom:4px}
+#layers.has{background:var(--btn);color:var(--btnink)}
+@media(prefers-reduced-motion:reduce){.ly input,.ly input::after{transition:none}}
+.panel{background:var(--bg);color:var(--ink);width:min(760px,100%);max-height:82dvh;border-radius:20px 20px 0 0;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 -10px 40px rgba(0,0,0,.25)}
+@media(min-width:760px){#sheet{align-items:center}.panel{border-radius:20px}}
+.ph{display:flex;align-items:center;gap:8px;padding:10px 12px 10px 18px;background:var(--bar);color:var(--barink)}
+.ph h2{margin:0;font-size:20px;font-weight:800;flex:1}
+.pbar{display:flex;gap:8px;padding:12px 14px 0;flex-wrap:wrap}
+.pbar button{color:var(--ink)}
+.pbar button.on{background:var(--btn);color:var(--btnink)}
+.plist{overflow:auto;padding:14px;display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:12px;align-items:start;overscroll-behavior:contain}
+.ab{background:transparent;color:var(--ink);padding:6px;border-radius:12px;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:6px;text-align:left;min-height:0}
+.ab.on{background:var(--chip);outline:3px solid var(--btn)}
+.ab[aria-current]{background:var(--chip)}
+.th{background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.18),0 3px 10px rgba(0,0,0,.1);position:relative;overflow:hidden;max-height:180px;margin:0 auto}
+.th canvas{width:100%;height:100%;display:block}
+.ab span{font-size:14px;font-weight:600;line-height:1.25;overflow-wrap:anywhere}
+.ab small{font-size:12px;color:var(--muted);font-weight:400}
+#drop{position:fixed;inset:0;background:color-mix(in srgb,var(--bar) 88%,transparent);color:var(--barink);display:grid;place-items:center;font:800 32px/1.1 "Schibsted Grotesk",sans-serif;z-index:9;pointer-events:none}
+#drop[hidden]{display:none}
+@media(prefers-reduced-motion:reduce){.box:not(.done)::after{animation:none}button:active,.btn:active{transform:none}}
+</style>
+</head>
+<body>
+<input type="file" id="file" class="vh" multiple>
+
+<header id="bar">
+  <div class="ttl">
+    <strong>AI-Viewer</strong><span id="name"></span>
+    <label for="file" class="btn" id="open" aria-label="Andere Datei öffnen" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></svg></label>
+    <button id="close" aria-label="Datei schließen" hidden><svg width="16" height="16" viewBox="0 0 16 16"><path d="M3 3l10 10M13 3L3 13" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>
+  </div>
+  <div class="tools" id="tools" hidden>
+    <button id="menu" aria-haspopup="dialog" aria-label="Zeichenflächen auswählen"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="10" height="13" rx="1.5"/><path d="M6 2h10.5a1.5 1.5 0 0 1 1.5 1.5V15"/></svg><span id="cnt"></span><svg width="14" height="14" viewBox="0 0 14 14"><path d="M3 5l4 4 4-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+    <button id="layers" aria-haspopup="dialog" aria-label="Ebenen ein- und ausblenden"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M10 2.5l8 4-8 4-8-4z"/><path d="M2 10.5l8 4 8-4"/><path d="M2 14l8 4 8-4"/></svg></button>
+    <button id="mode" aria-label="Raster-Übersicht"></button>
+    <button id="zo" aria-label="Verkleinern"><svg width="18" height="18" viewBox="0 0 18 18"><path d="M3 9h12" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>
+    <button id="zv" aria-label="Auf Breite einpassen">100%</button>
+    <button id="zi" aria-label="Vergrößern"><svg width="18" height="18" viewBox="0 0 18 18"><path d="M3 9h12M9 3v12" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>
+  </div>
+  <div id="status" aria-live="polite"></div>
+</header>
+
+<main id="start">
+  <section class="hero">
+    <h1>Alle Zeichenflächen deiner AI-Datei auf einen Blick.</h1>
+    <p>Öffne eine Illustrator-Datei (.ai): Jede Zeichenfläche erscheint untereinander wie die Seiten einer PDF, und über das Menü wählst du einzelne Zeichenflächen aus. PDFs funktionieren auch.</p>
+    <label for="file" class="big" tabindex="0" id="bigopen">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></svg>
+      Datei öffnen
+    </label>
+    <p class="small">Die Datei wird nur auf deinem Gerät angezeigt und nirgendwo hochgeladen.</p>
+  </section>
+  <section class="art">
+    <svg viewBox="0 0 460 300" role="img" aria-label="Drei Zeichenflächen untereinander gestapelt">
+      <g transform="rotate(-7 150 160)"><rect x="70" y="40" width="170" height="220" rx="4" fill="#fff" stroke="#04140d" stroke-width="2"/><circle cx="155" cy="125" r="46" fill="#00a86b"/><rect x="100" y="200" width="110" height="10" rx="5" fill="#04140d"/><rect x="100" y="220" width="70" height="10" rx="5" fill="#ffb3c6"/></g>
+      <g transform="rotate(5 310 150)"><rect x="230" y="30" width="170" height="220" rx="4" fill="#fff" stroke="#04140d" stroke-width="2"/><path d="M262 205 C 280 90, 350 90, 370 205" fill="none" stroke="#04140d" stroke-width="4"/><line x1="262" y1="205" x2="275" y2="120" stroke="#00a86b" stroke-width="2"/><line x1="370" y1="205" x2="357" y2="120" stroke="#00a86b" stroke-width="2"/><rect x="255" y="198" width="14" height="14" fill="#fff" stroke="#04140d" stroke-width="2"/><rect x="363" y="198" width="14" height="14" fill="#fff" stroke="#04140d" stroke-width="2"/><circle cx="275" cy="120" r="6" fill="#00a86b"/><circle cx="357" cy="120" r="6" fill="#00a86b"/></g>
+      <g><rect x="150" y="70" width="170" height="220" rx="4" fill="#fff" stroke="#04140d" stroke-width="2"/><path d="M235 110 L290 205 L180 205 Z" fill="#ff8fab"/><rect x="180" y="225" width="110" height="10" rx="5" fill="#04140d"/><rect x="180" y="245" width="80" height="10" rx="5" fill="#00a86b"/></g>
+    </svg>
+    <ol class="steps">
+      <li><b>1</b><span>Auf <strong>Datei öffnen</strong> tippen und die .ai-Datei in der Dateien-App, iCloud oder auf dem Gerät wählen.</span></li>
+      <li><b>2</b><span>Alle Zeichenflächen erscheinen untereinander. Über das <strong>Zeichenflächen-Menü</strong> oben wählst du eine einzelne aus.</span></li>
+      <li><b>3</b><span>Mit zwei Fingern oder mit + und − zoomen. Tippe auf die Prozentzahl, um wieder einzupassen.</span></li>
+    </ol>
+    <div class="install" id="install" hidden><strong>Als App installieren</strong>Tippe unten in Safari auf <b>Teilen</b> (Quadrat mit Pfeil) und dann auf <b>„Zum Home-Bildschirm“</b>. Danach startet der AI-Viewer wie eine App, auch ohne Internet.</div>
+    <p class="note">Die AI-Datei muss in Illustrator mit „PDF-kompatible Datei erstellen“ gespeichert sein (Standard-Einstellung).</p>
+  </section>
+</main>
+
+<div id="view" hidden><div id="pages" class="list"></div></div>
+
+<div id="nav" hidden>
+  <button id="prev" aria-label="Vorherige Zeichenfläche"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M12.5 4l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+  <span id="navl"></span>
+  <button id="next" aria-label="Nächste Zeichenfläche"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M7.5 4l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+  <button id="all">Alle</button>
+</div>
+
+<div id="lsheet" hidden role="dialog" aria-modal="true" aria-labelledby="lsheett">
+  <div class="panel">
+    <div class="ph"><h2 id="lsheett">Ebenen</h2><button id="lclose" aria-label="Ebenen schließen"><svg width="16" height="16" viewBox="0 0 16 16"><path d="M3 3l10 10M13 3L3 13" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button></div>
+    <div class="exp" id="exp" hidden><button id="xeach" class="pri"><span><b>Jede Ebene als eigene Seite</b><small>Eine PDF, jede Ebene jeder Zeichenfläche auf einer eigenen Seite – auch die versteckten</small></span></button><button id="xall"><span><b id="xallt">Alle Ebenen zusammen</b><small id="xalls">Pro Zeichenfläche eine Seite, alle Ebenen eingeblendet</small></span></button></div>
+    <div class="pbar" id="lbar"><button id="lon">Alle einblenden</button><button id="loff">Alle ausblenden</button><button id="lreset">Wie gespeichert</button></div>
+    <div class="llist" id="llist"></div>
+  </div>
+</div>
+
+<div id="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="sheett">
+  <div class="panel">
+    <div class="ph"><h2 id="sheett">Zeichenflächen</h2><button id="sclose" aria-label="Menü schließen"><svg width="16" height="16" viewBox="0 0 16 16"><path d="M3 3l10 10M13 3L3 13" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button></div>
+    <div class="pbar"><button id="xmenu" hidden>Als PDF speichern</button><button id="showall">Alle untereinander</button><button id="showgrid">Alle als Raster</button></div>
+    <div class="plist" id="plist"></div>
+  </div>
+</div>
+<div id="busy" hidden role="alertdialog" aria-modal="true" aria-labelledby="busyt"><div class="bx"><div id="busyt"></div><div class="bar" id="busybar"><i id="busyp"></i></div><div class="brow"><button id="busycancel" hidden>Abbrechen</button><button id="busysave" hidden>Sichern</button><button id="busyok" hidden>OK</button></div></div></div>
+<div id="drop" hidden>Datei hier ablegen</div>
+
+<script src="lib/pdf.min.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const view=$('view'),pagesEl=$('pages'),start=$('start'),fileIn=$('file');
+const lib=window.pdfjsLib;
+const PDFLIB='lib/pdf-lib.min.js';
+const ZSTD='lib/fzstd.min.js';
+const ICON_GRID='<svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor"><rect x="2" y="2" width="7" height="7" rx="1.5"/><rect x="11" y="2" width="7" height="7" rx="1.5"/><rect x="2" y="11" width="7" height="7" rx="1.5"/><rect x="11" y="11" width="7" height="7" rx="1.5"/></svg>';
+const ICON_LIST='<svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor"><rect x="4" y="1.5" width="12" height="7.5" rx="1.5"/><rect x="4" y="11" width="12" height="7.5" rx="1.5"/></svg>';
+
+let sources=[],layerSets=[],docs=[],pages=[],zoom=1,mode='list',maxW=1,only=-1,cur=0,restore=null;
+try{const s=JSON.parse(localStorage.getItem('aiv')||'{}');if(s.zoom>0)zoom=s.zoom;if(s.mode)mode=s.mode}catch(e){}
+const savePrefs=()=>{try{localStorage.setItem('aiv',JSON.stringify({zoom,mode}))}catch(e){}};
+if(lib)lib.GlobalWorkerOptions.workerSrc='lib/pdf.worker.min.js';
+
+const loaded={};
+const need=src=>loaded[src]||(loaded[src]=new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=()=>{delete loaded[src];rej(new Error('Laden fehlgeschlagen'))};document.head.append(s)}));
+
+/* remember last opened files on this device */
+const idb=()=>new Promise((res,rej)=>{const r=indexedDB.open('aiviewer',1);r.onupgradeneeded=()=>r.result.createObjectStore('f');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
+async function remember(list){try{const db=await idb();db.transaction('f','readwrite').objectStore('f').put(list,'last')}catch(e){}}
+async function forget(){try{const db=await idb();db.transaction('f','readwrite').objectStore('f').delete('last')}catch(e){}}
+async function recall(){try{const db=await idb();return await new Promise(res=>{const r=db.transaction('f').objectStore('f').get('last');r.onsuccess=()=>res(r.result||null);r.onerror=()=>res(null)})}catch(e){return null}}
+
+const setStatus=t=>{$('status').textContent=t};
+const L=u=>{let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return s};
+
+/* ---------- Illustrator artboards from the file's native data ---------- */
+function psString(s){
+  const b=[];
+  for(let i=0;i<s.length;i++){
+    let c=s[i];
+    if(c==='\\'){
+      const n=s[++i];
+      if(/[0-7]/.test(n)){let o=n;while(o.length<3&&/[0-7]/.test(s[i+1]))o+=s[++i];b.push(parseInt(o,8)&255);continue}
+      c={n:'\n',r:'\r',t:'\t',b:'\b',f:'\f'}[n]??n;
+      if(c==null)break;
+    }
+    b.push(c.charCodeAt(0)&255);
+  }
+  const u=new Uint8Array(b);
+  if(u[0]===0xfe&&u[1]===0xff)return new TextDecoder('utf-16be').decode(u.subarray(2));
+  const t=new TextDecoder('utf-8').decode(u);
+  return t.includes('\ufffd')?L(u):t;
+}
+
+function parseBoards(text){
+  const crop=/%AI3_Cropmarks:\s*(\S+)\s+(\S+)\s+(\S+)\s+(\S+)/.exec(text);
+  const cm=crop?[1,2,3,4].map(i=>+crop[i]):null;
+  const lines=text.split(/\r\n|\r|\n/);
+  let end=-1;
+  for(let i=lines.length-1;i>=0;i--)if(/^%_; \(ArtboardArray\)/.test(lines[i])){end=i;break}
+  const boxes=[],names=[];
+  if(end>=0){
+    let depth=1,st=end;
+    while(st>0&&depth>0){st--;const l=lines[st];if(/^%_; ?(\(|,|$)/.test(l))depth++;else if(/^%_\/(Dictionary|Array) :/.test(l))depth--}
+    const joined=lines.slice(st+1,end).map(l=>l.startsWith('%_')?l.slice(2):l).join('\n');
+    for(const ch of joined.split(/^\/Dictionary :$/m).slice(1)){
+      const nm=/\(((?:[^()\\]|\\[\s\S]|\([^()]*\))*)\) \/UnicodeString \(Name\)/.exec(ch);
+      const p1=/([-+\d.eE]+) ([-+\d.eE]+) \/RealPointRelToROrigin\s*\n ?\(PositionPoint1\)/.exec(ch);
+      const p2=/([-+\d.eE]+) ([-+\d.eE]+) \/RealPointRelToROrigin\s*\n ?\(PositionPoint2\)/.exec(ch);
+      if(!p1||!p2)continue;
+      const a=[+p1[1],+p1[2],+p2[1],+p2[2]];
+      if(a.some(v=>!isFinite(v)))continue;
+      boxes.push([Math.min(a[0],a[2]),Math.min(a[1],a[3]),Math.max(a[0],a[2]),Math.max(a[1],a[3])]);
+      names.push(nm?psString(nm[1]):'');
+    }
+  }
+  return{boxes,names,crop:cm};
+}
+
+async function nativeText(all){
+  const head=L(all.subarray(0,Math.min(all.length,1<<16)));
+  const mk=/%AI\d+_(CompressedData|ZStandard_Data)/.exec(head);
+  const done=t=>/\(ArtboardArray\)/.test(t)||/%%EndSetup/.test(t);
+  if(!mk)return L(all.subarray(0,Math.min(all.length,64<<20)));
+  let p=mk.index+mk[0].length;
+  while(p<all.length&&(all[p]===10||all[p]===13||all[p]===32))p++;
+  const body=all.subarray(p);
+  let zi=-1;for(let i=0;i<Math.min(80,body.length-4);i++)if(body[i]===0x28&&body[i+1]===0xb5&&body[i+2]===0x2f&&body[i+3]===0xfd){zi=i;break}
+  let out=head.slice(0,mk.index),tail='';
+  const take=u=>{const s=L(u);out+=s;const look=tail+s;tail=s.slice(-64);return done(look)||out.length>(64<<20)};
+  if(body[0]!==0x78&&zi>=0){
+    await need(ZSTD);
+    let stop=false;
+    const d=new fzstd.Decompress(u=>{if(!stop&&take(u))stop=true});
+    const src=body.subarray(zi);
+    for(let i=0;i<src.length&&!stop;i+=1<<18)d.push(src.subarray(i,i+(1<<18)),i+(1<<18)>=src.length);
+    return out;
+  }
+  for(const kind of['deflate','deflate-raw']){
+    try{
+      const r=new Blob([kind==='deflate'?body:body.subarray(2)]).stream().pipeThrough(new DecompressionStream(kind)).getReader();
+      out=head.slice(0,mk.index);tail='';
+      for(;;){const {done:d,value}=await r.read();if(d)break;if(take(value)){r.cancel().catch(()=>{});break}}
+      return out;
+    }catch(e){if(/\(ArtboardArray\)/.test(out))return out}
+  }
+  return out;
+}
+
+async function readArtboards(bytes){
+  await need(PDFLIB);
+  const {PDFDocument,PDFName,PDFDict,decodePDFRawStream}=PDFLib;
+  const doc=await PDFDocument.load(bytes,{ignoreEncryption:true,updateMetadata:false,throwOnInvalidObject:false});
+  const N=k=>PDFName.of(k);
+  let priv=null;
+  for(const h of[...doc.getPages().map(p=>p.node),doc.catalog]){
+    try{const pi=h.lookup(N('PieceInfo')),il=pi&&pi.lookup(N('Illustrator')),pr=il&&il.lookup(N('Private'));if(pr instanceof PDFDict){priv=pr;break}}catch(e){}
+  }
+  if(!priv)return null;
+  const nums=priv.keys().map(k=>/^\/?AIPrivateData(\d+)$/.exec(k.asString())).filter(Boolean).map(m=>+m[1]).sort((a,b)=>a-b);
+  if(!nums.length)return null;
+  const parts=[];let total=0;
+  for(const i of nums){const s=priv.lookup(N('AIPrivateData'+i));const b=decodePDFRawStream(s).decode();parts.push(b);total+=b.length}
+  const all=new Uint8Array(total);let o=0;for(const b of parts){all.set(b,o);o+=b.length}
+  return parseBoards(await nativeText(all));
+}
+
+/* ---------- rendering ---------- */
+const vis=new Set();
+const obs=new IntersectionObserver(es=>{for(const e of es){const p=e.target._p;if(!p)continue;if(e.isIntersecting){vis.add(p);draw(p)}else{vis.delete(p);release(p)}}},{root:view,rootMargin:'90% 50%'});
+
+function viewport(p,s){
+  const base=p.pg.getViewport({scale:s});
+  if(!p.vb)return base;
+  return new base.constructor({viewBox:p.vb,scale:s,rotation:base.rotation,offsetX:0,offsetY:0,dontFlip:false});
+}
+
+function isBlank(c){
+  const t=document.createElement('canvas');t.width=48;t.height=48;
+  const x=t.getContext('2d',{willReadFrequently:true});x.drawImage(c,0,0,48,48);
+  const d=x.getImageData(0,0,48,48).data;
+  for(let i=0;i<d.length;i+=4)if(d[i]<248||d[i+1]<248||d[i+2]<248)return false;
+  return true;
+}
+
+async function renderInto(p,target,cssW,cap,key){
+  const dpr=Math.min(window.devicePixelRatio||1,3);
+  let s=cssW*dpr/p.w;
+  if(p.w*s*p.h*s>cap)s=Math.sqrt(cap/(p.w*p.h));
+  const vp=viewport(p,s);
+  const off=document.createElement('canvas');
+  off.width=Math.max(1,Math.floor(vp.width));off.height=Math.max(1,Math.floor(vp.height));
+  const ctx=off.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,off.width,off.height);
+  const opts={canvasContext:ctx,viewport:vp};
+  if(p.cfg)opts.optionalContentConfigPromise=Promise.resolve(p.cfg);
+  const task=p.pg.render(opts);
+  p[key]=task;
+  try{await task.promise}catch(e){off.width=0;if(p[key]===task)p[key]=null;return false}
+  if(p[key]!==task){off.width=0;return false}
+  p[key]=null;
+  if(p.vb&&p.empty==null){p.empty=isBlank(off);if(p.empty)markEmpty(p)}
+  target.width=off.width;target.height=off.height;
+  target.getContext('2d').drawImage(off,0,0);
+  off.width=0;off.height=0;
+  return true;
+}
+
+function release(p){if(p.task){p.task.cancel();p.task=null}if(p.c.width){p.c.width=0;p.c.height=0}p.rw=0;p.box.classList.remove('done')}
+
+async function draw(p){
+  const cssW=p.box.clientWidth;if(!cssW)return;
+  const want=Math.round(cssW);
+  if(p.rw===want||(p.task&&p.tw===want))return;
+  if(p.task){p.task.cancel();p.task=null}
+  p.tw=want;
+  const tmp=document.createElement('canvas');
+  const ok=await renderInto(p,tmp,cssW,mode==='list'?5e6:1.2e6,'task');
+  if(!ok)return;
+  if(!vis.has(p)){tmp.width=0;return}
+  p.c.width=tmp.width;p.c.height=tmp.height;p.c.getContext('2d').drawImage(tmp,0,0);tmp.width=0;
+  p.rw=want;p.box.classList.add('done');
+}
+
+function markEmpty(p){
+  for(const box of[p.box,p.thb]){
+    if(!box||box.querySelector('.miss'))continue;
+    const m=document.createElement('div');m.className='miss';
+    m.innerHTML=box===p.box?'<div><b>Keine Vorschau gespeichert</b>Illustrator hat den Inhalt dieser Zeichenfläche nicht in die PDF-Vorschau der AI-Datei geschrieben.</div>':'<div><b>Keine Vorschau</b></div>';
+    box.append(m);
+  }
+  showMissingHint();
+}
+
+let rt=0;
+const rerender=()=>{clearTimeout(rt);rt=setTimeout(()=>{for(const p of vis)draw(p)},120)};
+
+/* ---------- layout & state ---------- */
+const word=()=>pages.length&&pages.every(p=>p.ai)?'Zeichenfläche':'Seite';
+const label=p=>p.name||((p.ai?'Zeichenfläche ':'Seite ')+p.n);
+
+function layout(){
+  const fit=Math.min(Math.max(200,view.clientWidth-32),1000);
+  const single=only>=0&&pages[only];
+  document.body.classList.toggle('grid-mode',mode==='grid'&&!single);
+  pagesEl.className=mode==='grid'&&!single?'grid':'list';
+  for(const p of pages)p.el.hidden=single?p!==single:false;
+  for(const d of pagesEl.querySelectorAll('.doc'))d.hidden=single?!d.contains(single.el):false;
+  if(single){
+    const fh=Math.max(200,view.clientHeight-140);
+    const w=Math.min(fit,fh*single.w/single.h)*zoom;
+    single.el.style.width=w+'px';
+  }else if(mode==='list'){for(const p of pages)p.el.style.width=(p.w/maxW*fit*zoom)+'px'}
+  else{pagesEl.style.setProperty('--col',Math.round(160*zoom)+'px');for(const p of pages)p.el.style.width=''}
+  $('zv').textContent=Math.round(zoom*100)+'%';
+  $('mode').innerHTML=mode==='list'||single?ICON_GRID:ICON_LIST;
+  $('mode').setAttribute('aria-label',mode==='list'||single?'Raster-Übersicht':'Alle untereinander');
+  $('nav').hidden=!single;
+  if(single){$('navl').textContent=label(single)+' · '+(only+1)+' / '+pages.length;$('prev').disabled=only===0;$('next').disabled=only===pages.length-1}
+  updateCount();rerender();
+}
+
+function setZoom(z,ax,ay){
+  z=Math.min(5,Math.max(.25,z));
+  if(ax==null){ax=view.clientWidth/2;ay=view.clientHeight/2}
+  const r=z/zoom,x=view.scrollLeft+ax,y=view.scrollTop+ay;
+  zoom=z;savePrefs();layout();
+  view.scrollLeft=x*r-ax;view.scrollTop=y*r-ay;
+}
+
+function setMode(m){mode=m;only=-1;savePrefs();layout()}
+
+function showOnly(i){
+  if(i<0||i>=pages.length)return;
+  only=i;cur=i;zoom=1;layout();view.scrollTop=0;view.scrollLeft=0;
+}
+function showAll(i,m){
+  only=-1;mode=m||'list';savePrefs();layout();
+  if(i!=null&&pages[i])requestAnimationFrame(()=>{view.scrollTop=mode==='list'?pages[i].el.offsetTop-16:pages[i].el.offsetTop-80})
+}
+
+function updateCount(){
+  const n=pages.length;if(!n){$('cnt').textContent='';return}
+  if(only>=0){$('cnt').textContent=(only+1)+' / '+n;return}
+  if(mode==='grid'){$('cnt').textContent='Alle '+n;return}
+  const y=view.scrollTop+view.clientHeight*.35;
+  let lo=0,hi=n-1;
+  while(lo<hi){const m=(lo+hi+1)>>1;if(pages[m].el.offsetTop<=y)lo=m;else hi=m-1}
+  cur=lo;$('cnt').textContent=(lo+1)+' / '+n;
+}
+let sc=0;
+view.addEventListener('scroll',()=>{if(!sc)sc=requestAnimationFrame(()=>{sc=0;updateCount()})},{passive:true});
+
+function makeEl(p){
+  const fig=document.createElement('figure');fig.className='pg';
+  const box=document.createElement('div');box.className='box';box.style.aspectRatio=p.w+' / '+p.h;
+  const c=document.createElement('canvas');box.append(c);
+  const cap=document.createElement('figcaption');
+  cap.textContent=p.name?p.name+' · '+p.n+' von '+p.of:(p.ai?'Zeichenfläche ':'Seite ')+p.n+' von '+p.of;
+  fig.append(box,cap);
+  p.c=c;p.box=box;fig._p=p;
+  fig.addEventListener('click',()=>{if(mode==='grid'&&only<0)showOnly(pages.indexOf(p))});
+  return fig;
+}
+
+function errCard(parent,title,text){
+  const d=document.createElement('div');d.className='err';
+  const s=document.createElement('strong');s.textContent=title;
+  const p=document.createElement('p');p.textContent=text;
+  d.append(s,p);parent.append(d);
+}
+
+let hintShown=false;
+function showMissingHint(){
+  if(hintShown)return;hintShown=true;
+  const h=document.createElement('div');h.className='hint';
+  h.innerHTML='<strong>Einige Zeichenflächen fehlen in der Vorschau</strong>Illustrator speichert in einer AI-Datei oft nur die erste Zeichenfläche als PDF-Vorschau. Damit du alle siehst: in Illustrator <b>Datei → Speichern unter → Adobe PDF</b> wählen (mit „Illustrator-Bearbeitungsfunktionen beibehalten“ bleibt sie bearbeitbar) und die PDF hier öffnen.';
+  pagesEl.prepend(h);
+}
+
+function clear(){
+  layerSets=[];sources=[];closeLayers();
+  for(const p of pages){release(p);obs.unobserve(p.el)}
+  vis.clear();for(const d of docs)try{d.destroy()}catch(e){}
+  docs=[];pages=[];maxW=1;only=-1;hintShown=false;pagesEl.textContent='';$('plist').textContent='';
+}
+
+async function openFiles(list,keep){
+  if(!list||!list.length)return;
+  if(!lib){setStatus('Der Anzeige-Baustein konnte nicht geladen werden. Bitte Seite neu laden.');return}
+  clear();closeSheet();
+  start.hidden=true;view.hidden=false;$('tools').hidden=false;$('open').hidden=false;$('close').hidden=false;
+  $('name').textContent=list.length>1?list.length+' Dateien':list[0].name;
+  layout();
+  if(!keep)remember(list);
+  for(const f of list){
+    const sec=document.createElement('section');sec.className='doc';
+    if(list.length>1){const h=document.createElement('h2');h.textContent=f.name;sec.append(h)}
+    const sheet=document.createElement('div');sheet.className='sheet';sec.append(sheet);pagesEl.append(sec);
+    setStatus('Lade '+f.name+' …');
+    let buf;
+    try{buf=new Uint8Array(await f.blob.arrayBuffer())}catch(e){errCard(sheet,'Datei nicht lesbar','Die Datei konnte nicht gelesen werden. Liegt sie vielleicht nur in iCloud und ist noch nicht geladen?');continue}
+    const head=L(buf.subarray(0,2048));
+    if(!head.includes('%PDF')){
+      if(head.startsWith('%!PS')||/\.(ai|eps)$/i.test(f.name))errCard(sheet,'Ohne PDF-Kompatibilität gespeichert','Diese AI-Datei enthält keine PDF-Ansicht. Öffne sie in Illustrator, wähle „Speichern unter“ und setze das Häkchen bei „PDF-kompatible Datei erstellen“. Danach lässt sie sich hier anzeigen.');
+      else errCard(sheet,'Kein unterstütztes Format','Diese Datei ist weder eine AI- noch eine PDF-Datei.');
+      continue;
+    }
+    const ai=!/\.pdf$/i.test(f.name);
+    let boards=null;
+    if(ai){
+      setStatus('Lese Zeichenflächen aus '+f.name+' …');
+      try{boards=await readArtboards(buf)}catch(e){boards=null}
+    }
+    try{
+      const pdf=await lib.getDocument({data:buf,isEvalSupported:false}).promise;
+      docs.push(pdf);
+      const si=sources.push(f.blob)-1;
+      let cfg=null;
+      try{const c=await pdf.getOptionalContentConfig();const g=c&&c.getGroups();if(g&&Object.keys(g).length){cfg=c;const init={};for(const id in g)init[id]=g[id].visible;layerSets.push({file:f.name,cfg,init})}}catch(e){}
+      const P=pdf.numPages,B=boards&&boards.boxes.length||0;
+      let plabels=null;try{plabels=await pdf.getPageLabels()}catch(e){}
+      const items=[];
+      if(B>P&&P===1){
+        // the preview holds one page: cut every artboard out of it by its position
+        const pg=await pdf.getPage(1),v=pg.view,pw=v[2]-v[0],ph=v[3]-v[1];
+        const near=(a,b)=>Math.abs(a-b)<1.5;
+        const fits=b=>near(b[2]-b[0],pw)&&near(b[3]-b[1],ph);
+        let ref=boards.crop&&fits(boards.crop)?boards.crop:null;
+        let ri=ref?boards.boxes.findIndex(b=>b.every((x,k)=>near(x,ref[k]))):-1;
+        if(!ref){ri=boards.boxes.findIndex(fits);if(ri<0)ri=0;ref=boards.boxes[ri]}
+        boards.boxes.forEach((b,j)=>{
+          const same=j===ri||b.every((x,k)=>near(x,ref[k]));
+          items.push({pg,vb:same?null:[v[0]+b[0]-ref[0],v[1]+b[1]-ref[1],v[0]+b[2]-ref[0],v[1]+b[3]-ref[1]],name:boards.names[j]||''});
+        });
+      }else{
+        for(let i=1;i<=P;i++)items.push({pg:null,i,name:B===P?boards.names[i-1]||'':(plabels&&plabels[i-1]&&!/^\d+$/.test(plabels[i-1])?plabels[i-1]:'')});
+      }
+      for(let k=0;k<items.length;k++){
+        const it=items[k];
+        const pg=it.pg||await pdf.getPage(it.i);
+        const p={pg,vb:it.vb||null,name:it.name,n:k+1,of:items.length,ai,rw:0,file:f.name,cfg,src:si};
+        const v=viewport(p,1);p.w=v.width;p.h=v.height;
+        maxW=Math.max(maxW,p.w);
+        p.el=makeEl(p);sheet.append(p.el);pages.push(p);
+        if(k===0||k%10===0||k===items.length-1)layout();
+        obs.observe(p.el);
+        if(items.length>1)setStatus('Lade '+(ai?'Zeichenfläche ':'Seite ')+(k+1)+' von '+items.length+' …');
+      }
+    }catch(e){
+      errCard(sheet,e&&e.name==='PasswordException'?'Passwortgeschützt':'Datei konnte nicht geöffnet werden',e&&e.name==='PasswordException'?'Diese Datei ist mit einem Passwort geschützt.':'Die Datei scheint beschädigt zu sein ('+(e&&e.message||e)+').');
+    }
+  }
+  setStatus('');refreshLayers();updateExport();
+  if(restore){const r=restore;restore=null;if(r.only>=0&&pages[r.only])only=r.only;layout();requestAnimationFrame(()=>{view.scrollTop=r.t||0;view.scrollLeft=r.l||0})}
+  else layout();
+}
+
+function closeAll(){clear();forget();closeSheet();view.hidden=true;$('tools').hidden=true;$('open').hidden=true;$('close').hidden=true;$('nav').hidden=true;start.hidden=false;$('name').textContent='';setStatus('')}
+
+/* ---------- artboard menu ---------- */
+let thumbRun=0,lastFocus=null;
+function buildMenu(){
+  const pl=$('plist');pl.textContent='';
+  const sel=only>=0?only:(mode==='list'?cur:-1);
+  let lastFile=null;
+  pages.forEach((p,i)=>{
+    const b=document.createElement('button');b.className='ab'+(i===only?' on':'');b.type='button';
+    const th=document.createElement('div');th.className='th';
+    const r=p.w/p.h;th.style.aspectRatio=p.w+' / '+p.h;th.style.width=r<.72?Math.round(r/.72*100)+'%':'100%';
+    const c=document.createElement('canvas');c.width=c.height=0;th.append(c);p.thc=c;p.thb=th;
+    if(p.empty){const m=document.createElement('div');m.className='miss';m.innerHTML='<div><b>Keine Vorschau</b></div>';th.append(m)}
+    const t=document.createElement('span');t.textContent=label(p);
+    const sm=document.createElement('small');sm.textContent=(i+1)+' / '+pages.length+' · '+Math.round(p.w/72*25.4)+' × '+Math.round(p.h/72*25.4)+' mm';
+    t.append(document.createElement('br'),sm);
+    b.append(th,t);
+    if(i===sel&&only<0)b.setAttribute('aria-current','true');
+    b.addEventListener('click',()=>{closeSheet();showOnly(i)});
+    pl.append(b);
+  });
+  $('showall').classList.toggle('on',only<0&&mode==='list');
+  $('showgrid').classList.toggle('on',only<0&&mode==='grid');
+}
+async function thumbs(run){
+  for(const p of pages){
+    if(run!==thumbRun||$('sheet').hidden)return;
+    if(!p.thc||p.thc.width)continue;
+    await renderInto(p,p.thc,140,1.6e5,'ttask');
+  }
+}
+function openSheet(){if(!pages.length)return;lastFocus=document.activeElement;updateExport();buildMenu();$('sheet').hidden=false;thumbs(++thumbRun);const on=$('plist').querySelector('.on,[aria-current]');(on||$('sclose')).focus({preventScroll:false});if(on)on.scrollIntoView({block:'center'})}
+function closeSheet(){if($('sheet').hidden)return;$('sheet').hidden=true;thumbRun++;for(const p of pages){if(p.ttask){p.ttask.cancel();p.ttask=null}if(p.thc){p.thc.width=0;p.thc=null;p.thb=null}}$('plist').textContent='';lastFocus?.focus?.()}
+
+$('menu').addEventListener('click',openSheet);
+$('layers').addEventListener('click',openLayers);
+$('lclose').addEventListener('click',closeLayers);
+$('lsheet').addEventListener('click',e=>{if(e.target===$('lsheet'))closeLayers()});
+$('lon').addEventListener('click',()=>setAll(true));
+$('loff').addEventListener('click',()=>setAll(false));
+$('lreset').addEventListener('click',()=>{for(const s of layerSets)for(const id in s.init)s.cfg.setVisibility(id,s.init[id]);buildLayers();refreshLayers()});
+$('sclose').addEventListener('click',closeSheet);
+$('sheet').addEventListener('click',e=>{if(e.target===$('sheet'))closeSheet()});
+$('showall').addEventListener('click',()=>{const i=only>=0?only:cur;closeSheet();showAll(i,'list')});
+$('showgrid').addEventListener('click',()=>{closeSheet();showAll(null,'grid')});
+$('prev').addEventListener('click',()=>showOnly(only-1));
+$('next').addEventListener('click',()=>showOnly(only+1));
+$('all').addEventListener('click',()=>showAll(only,'list'));
+
+
+/* ---------- layers (optional content) ---------- */
+function layerRows(set,order,depth,out,seen){
+  const groups=set.cfg.getGroups()||{};
+  for(const item of order||[]){
+    if(typeof item==='string'){if(groups[item]&&!seen.has(item)){seen.add(item);out.push({id:item,name:groups[item].name,depth})}}
+    else if(item&&Array.isArray(item.order)){
+      if(item.name)out.push({head:item.name,depth});
+      layerRows(set,item.order,depth+(item.name?1:0),out,seen);
+    }else if(Array.isArray(item))layerRows(set,item,depth+1,out,seen);
+  }
+  return out;
+}
+function buildLayers(){
+  updateExport();
+  const ll=$('llist');ll.textContent='';
+  $('lbar').hidden=!layerSets.length;
+  if(!layerSets.length){
+    ll.innerHTML='<div class="lnone"><strong>Keine Ebenen gefunden</strong>Diese Datei enthält in ihrer Vorschau keine Ebenen zum Ein- und Ausblenden. So bekommst du sie: in Illustrator <b>Datei → Speichern unter → Adobe PDF</b>, Kompatibilität „Acrobat 6“ oder neuer, und das Häkchen bei <b>„Acrobat-Ebenen aus Ebenen der obersten Ebene erstellen“</b> setzen. Diese PDF hier öffnen: Dann kannst du jede Ebene ein- und ausblenden, auch die ausgeblendeten.</div>';
+    return;
+  }
+  layerSets.forEach((set,si)=>{
+    if(layerSets.length>1){const h=document.createElement('h3');h.textContent=set.file;ll.append(h)}
+    const seen=new Set();
+    const rows=layerRows(set,set.cfg.getOrder?.()||[],0,[],seen);
+    const groups=set.cfg.getGroups()||{};
+    for(const id in groups)if(!seen.has(id))rows.push({id,name:groups[id].name,depth:0});
+    for(const r of rows){
+      if(r.head!=null){const d=document.createElement('div');d.className='ly grp';d.style.paddingLeft=(4+r.depth*20)+'px';const sp=document.createElement('span');sp.textContent=r.head;d.append(sp);ll.append(d);continue}
+      const lab=document.createElement('label');lab.className='ly';lab.style.paddingLeft=(4+r.depth*20)+'px';
+      const sp=document.createElement('span');sp.textContent=r.name||'Ebene ohne Namen';
+      const cb=document.createElement('input');cb.type='checkbox';cb.setAttribute('role','switch');cb.id='ly-'+si+'-'+r.id;cb.checked=!!groups[r.id].visible;
+      cb.addEventListener('change',()=>{set.cfg.setVisibility(r.id,cb.checked);refreshLayers()});
+      lab.append(sp,cb);ll.append(lab);
+    }
+  });
+}
+function setAll(v){for(const s of layerSets){const g=s.cfg.getGroups()||{};for(const id in g)s.cfg.setVisibility(id,v)}buildLayers();refreshLayers()}
+function refreshLayers(){
+  let off=0;for(const s of layerSets){const g=s.cfg.getGroups()||{};for(const id in g)if(!g[id].visible)off++}
+  $('layers').classList.toggle('has',layerSets.length>0);
+  $('layers').setAttribute('aria-label',layerSets.length?'Ebenen ein- und ausblenden'+(off?' ('+off+' ausgeblendet)':''):'Ebenen');
+  for(const p of pages){if(p.cfg){if(p.task){p.task.cancel();p.task=null}p.rw=0;p.tw=0}}
+  for(const p of vis)draw(p);
+}
+let lFocus=null;
+function openLayers(){if(!pages.length)return;lFocus=document.activeElement;buildLayers();$('lsheet').hidden=false;$('lclose').focus()}
+function closeLayers(){if($('lsheet').hidden)return;$('lsheet').hidden=true;lFocus?.focus?.()}
+
+/* ---------- export to PDF ---------- */
+let dlNs=true,busy=false,pendingFile=null;
+const updateExport=()=>{$('exp').hidden=!dlNs||!pages.length;$('xmenu').hidden=!dlNs||!pages.length;$('xeach').hidden=!layerSets.length;$('xall').classList.toggle('pri',!layerSets.length);$('xallt').textContent=layerSets.length?'Alle Ebenen zusammen':'Alle Zeichenflächen als PDF';$('xalls').textContent=layerSets.length?'Pro Zeichenfläche eine Seite, alle Ebenen eingeblendet':'Jede Zeichenfläche als eigene Seite'};
+
+function showBusy(t,frac,done){
+  $('busy').hidden=false;$('busyt').textContent=t;
+  $('busybar').hidden=frac==null;if(frac!=null)$('busyp').style.width=Math.round(frac*100)+'%';
+  $('busyok').hidden=!done;$('busysave').hidden=true;$('busycancel').hidden=true;if(done)$('busyok').focus();
+}
+const hideBusy=()=>{$('busy').hidden=true};
+$('busyok').addEventListener('click',hideBusy);
+const baseName=()=>(pages[0]?.file||'Datei').replace(/\.(ai|pdf)$/i,'');
+const winAnsi=t=>String(t).replace(/[^\x20-\x7e\xa0-\xff]/g,'?');
+
+async function saveFile(name,bytes,note){
+  pendingFile=new File([bytes],name,{type:'application/pdf'});
+  const sz=bytes.length<1048576?Math.max(1,Math.round(bytes.length/1024))+' KB':(bytes.length/1048576).toFixed(1).replace('.',',')+' MB';
+  showBusy('Die PDF ist fertig ('+sz+').'+(note?' '+note:'')+' Tippe auf „Sichern“ und wähle „In Dateien sichern“.',null,false);
+  $('busysave').hidden=false;$('busycancel').hidden=false;$('busysave').focus();
+  return true;
+}
+const doneSave=()=>{pendingFile=null;hideBusy()};
+$('busycancel').addEventListener('click',doneSave);
+$('busysave').addEventListener('click',async()=>{
+  const f=pendingFile;if(!f)return;
+  if(navigator.canShare&&navigator.canShare({files:[f]})){
+    try{await navigator.share({files:[f]});doneSave();return}
+    catch(e){if(e&&e.name==='AbortError')return}
+  }
+  const u=URL.createObjectURL(f),a=document.createElement('a');
+  a.href=u;a.download=f.name;document.body.append(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(u),60000);doneSave();
+});
+
+async function exportAll(){
+  if(busy||!pages.length)return;busy=true;closeLayers();closeSheet();
+  try{
+    showBusy('PDF wird erstellt …',0);
+    await need(PDFLIB);
+    const {PDFDocument,PDFName,PDFArray,PDFDict,PDFObjectCopier,PDFPage,PDFString}=PDFLib;
+    const out=await PDFDocument.create();
+    out.setTitle(baseName()+' – alle Ebenen');out.setProducer('AI-Viewer');
+    const ocgs=[],order=[],srcs=new Map();
+    const list=pages.filter(p=>!p.empty);
+    for(let i=0;i<list.length;i++){
+      const p=list[i];
+      let s=srcs.get(p.src);
+      if(!s){
+        const doc=await PDFDocument.load(new Uint8Array(await sources[p.src].arrayBuffer()),{ignoreEncryption:true,updateMetadata:false,throwOnInvalidObject:false});
+        const sp=doc.getPages();
+        for(const pg of sp)pg.node.delete(PDFName.of('PieceInfo'));
+        const copier=PDFObjectCopier.for(doc.context,out.context);
+        const ocp=doc.catalog.lookup(PDFName.of('OCProperties'));
+        if(ocp instanceof PDFDict){
+          const g=ocp.lookup(PDFName.of('OCGs')),d=ocp.lookup(PDFName.of('D')),o=d instanceof PDFDict?d.lookup(PDFName.of('Order')):null;
+          if(g instanceof PDFArray){const c=copier.copy(g);for(let k=0;k<c.size();k++)ocgs.push(c.get(k))}
+          if(o instanceof PDFArray){const c=copier.copy(o);for(let k=0;k<c.size();k++)order.push(c.get(k))}
+        }
+        s={copier,sp};srcs.set(p.src,s);
+      }
+      const node=s.copier.copy(s.sp[p.pg.pageNumber-1].node);
+      const page=PDFPage.of(node,out.context.register(node),out);
+      out.addPage(page);
+      if(p.vb){
+        const [x0,y0,x1,y1]=p.vb;
+        page.setMediaBox(x0,y0,x1-x0,y1-y0);page.setCropBox(x0,y0,x1-x0,y1-y0);
+        for(const k of['TrimBox','BleedBox','ArtBox'])node.delete(PDFName.of(k));
+      }
+      showBusy('PDF wird erstellt … Zeichenfläche '+(i+1)+' von '+list.length,(i+1)/list.length);
+      await new Promise(r=>setTimeout(r,0));
+    }
+    if(ocgs.length){
+      const ctx=out.context;
+      out.catalog.set(PDFName.of('OCProperties'),ctx.obj({OCGs:ocgs,D:ctx.obj({Name:PDFString.of('Alle Ebenen'),BaseState:'ON',ON:ocgs,OFF:[],Order:order.length?order:ocgs})}));
+    }
+    const bytes=await out.save({useObjectStreams:true});
+    const skipped=pages.length-list.length;
+    await saveFile(baseName()+(ocgs.length?' - alle Ebenen.pdf':' - alle Zeichenflaechen.pdf'),bytes,skipped?skipped+(skipped>1?' Zeichenflächen ohne Vorschau wurden':' Zeichenfläche ohne Vorschau wurde')+' weggelassen.':'');
+  }catch(e){showBusy('Die PDF konnte nicht erstellt werden ('+(e&&e.message||e)+').',null,true)}
+  busy=false;
+}
+
+async function exportEach(){
+  if(busy||!pages.length)return;
+  if(!layerSets.length)return exportAll();
+  busy=true;closeLayers();closeSheet();
+  const saved=layerSets.map(st=>{const g=st.cfg.getGroups()||{},m={};for(const id in g)m[id]=g[id].visible;return m});
+  const restoreLayers=()=>{layerSets.forEach((st,k)=>{for(const id in saved[k])st.cfg.setVisibility(id,saved[k][id])});refreshLayers()};
+  try{
+    showBusy('Ebenen werden geprüft …',0);
+    await need(PDFLIB);
+    const {PDFDocument,PDFName,PDFArray,PDFDict,PDFStream,PDFRef,PDFObjectCopier,PDFPage,PDFHexString}=PDFLib;
+
+    // 1. every artboard × every layer; leave out layers with nothing on that artboard
+    const cand=[];
+    for(const p of pages){
+      if(p.empty)continue;
+      const st=layerSets.find(x=>x.cfg===p.cfg);
+      if(!st){cand.push({p,id:null});continue}
+      const g=st.cfg.getGroups()||{};
+      for(const id in g)cand.push({p,id,st,name:g[id].name});
+    }
+    const jobs=[];let emptyLayers=0;
+    for(let i=0;i<cand.length;i++){
+      const j=cand[i];
+      if(j.id){
+        const g=j.st.cfg.getGroups()||{};for(const k in g)j.st.cfg.setVisibility(k,k===j.id);
+        const s=Math.min(1,160/Math.max(j.p.w,j.p.h)),vp=viewport(j.p,s);
+        const c=document.createElement('canvas');c.width=Math.max(1,Math.ceil(vp.width));c.height=Math.max(1,Math.ceil(vp.height));
+        const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);
+        await j.p.pg.render({canvasContext:x,viewport:vp,optionalContentConfigPromise:Promise.resolve(j.st.cfg)}).promise;
+        const blank=isBlank(c);c.width=0;
+        if(blank){emptyLayers++;continue}
+      }
+      jobs.push(j);
+      showBusy('Ebenen werden geprüft … '+(i+1)+' von '+cand.length,(i+1)/cand.length*.3);
+    }
+    restoreLayers();
+    if(!jobs.length){showBusy('Keine Ebene hat sichtbaren Inhalt.',null,true);busy=false;return}
+
+    // 2. copy one page per layer; each page gets its own copies of the layers, so each page can show a different one
+    const out=await PDFDocument.create();
+    out.setTitle(baseName()+' – jede Ebene einzeln');out.setProducer('AI-Viewer');
+    const ctx=out.context,srcs=new Map(),allOcgs=[],on=[],off=[],order=[],labels=[],refs=[];
+    const SKIP=new Set(['/Parent','/P']);
+    const kids=o=>o instanceof PDFDict?o.entries().filter(([k])=>!SKIP.has(k.asString())).map(e=>e[1]):o instanceof PDFArray?o.asArray():o instanceof PDFStream?kids(o.dict):[];
+    for(let i=0;i<jobs.length;i++){
+      const {p,id,name}=jobs[i];
+      let s=srcs.get(p.src);
+      if(!s){
+        const doc=await PDFDocument.load(new Uint8Array(await sources[p.src].arrayBuffer()),{ignoreEncryption:true,updateMetadata:false,throwOnInvalidObject:false});
+        const sp=doc.getPages();for(const pg of sp)pg.node.delete(PDFName.of('PieceInfo'));
+        const ocg=new Set(),ocp=doc.catalog.lookup(PDFName.of('OCProperties'));
+        const g=ocp instanceof PDFDict?ocp.lookup(PDFName.of('OCGs')):null;
+        if(g instanceof PDFArray)for(const r of g.asArray())if(r instanceof PDFRef)ocg.add(r);
+        const memo=new Map();
+        const tainted=o=>{
+          if(o instanceof PDFRef){if(ocg.has(o))return true;if(memo.has(o))return memo.get(o);memo.set(o,false);const r=kids(doc.context.lookup(o)).some(tainted);memo.set(o,r);return r}
+          return kids(o).some(tainted);
+        };
+        s={doc,sp,ocg,tainted,shared:new Map()};srcs.set(p.src,s);
+      }
+      const cp=PDFObjectCopier.for(s.doc.context,ctx);
+      for(const [k,v] of s.shared)cp.traversedObjects.set(k,v);
+      const node=cp.copy(s.sp[p.pg.pageNumber-1].node);
+      for(const [k,v] of cp.traversedObjects)if(!s.shared.has(k)&&!s.tainted(k))s.shared.set(k,v);
+      const ref=ctx.register(node);
+      const page=PDFPage.of(node,ref,out);out.addPage(page);
+      if(p.vb){const [x0,y0,x1,y1]=p.vb;page.setMediaBox(x0,y0,x1-x0,y1-y0);page.setCropBox(x0,y0,x1-x0,y1-y0);for(const k of['TrimBox','BleedBox','ArtBox'])node.delete(PDFName.of(k))}
+      const lbl=label(p)+(id?' – '+(name||'Ebene ohne Namen'):'');
+      const mine=[];
+      if(id){
+        const m=/^(\d+)R(\d*)$/.exec(id);
+        const want=m?PDFRef.of(+m[1],m[2]?+m[2]:0):null;
+        for(const r of s.ocg){const nr=cp.traversedObjects.get(r);if(!nr)continue;allOcgs.push(nr);mine.push(nr);(r===want?on:off).push(nr)}
+      }
+      if(mine.length)order.push(ctx.obj([PDFHexString.fromText(lbl),...mine]));
+      labels.push(lbl);refs.push(ref);
+      showBusy('PDF wird erstellt … Seite '+(i+1)+' von '+jobs.length,.3+(i+1)/jobs.length*.7);
+      await new Promise(r=>setTimeout(r,0));
+    }
+    if(allOcgs.length)out.catalog.set(PDFName.of('OCProperties'),ctx.obj({OCGs:allOcgs,D:ctx.obj({Name:PDFHexString.fromText('Jede Ebene einzeln'),BaseState:'OFF',ON:on,OFF:off,Order:order})}));
+    // page names: shown as page labels and as bookmarks
+    const nums=[];labels.forEach((l,i)=>{nums.push(i,ctx.obj({P:PDFHexString.fromText(l)}))});
+    out.catalog.set(PDFName.of('PageLabels'),ctx.obj({Nums:nums}));
+    const oref=ctx.nextRef(),irefs=labels.map(()=>ctx.nextRef());
+    labels.forEach((l,i)=>{const d={Title:PDFHexString.fromText(l),Parent:oref,Dest:[refs[i],'Fit']};if(i)d.Prev=irefs[i-1];if(i<labels.length-1)d.Next=irefs[i+1];ctx.assign(irefs[i],ctx.obj(d))});
+    ctx.assign(oref,ctx.obj({Type:'Outlines',First:irefs[0],Last:irefs[irefs.length-1],Count:irefs.length}));
+    out.catalog.set(PDFName.of('Outlines'),oref);
+    const bytes=await out.save({useObjectStreams:true});
+    const skip=pages.filter(p=>p.empty).length;
+    await saveFile(baseName()+' - jede Ebene einzeln.pdf',bytes,jobs.length+' Seiten.'+(emptyLayers?' '+emptyLayers+(emptyLayers>1?' leere Ebenen wurden':' leere Ebene wurde')+' weggelassen.':'')+(skip?' '+skip+(skip>1?' Zeichenflächen ohne Vorschau wurden':' Zeichenfläche ohne Vorschau wurde')+' weggelassen.':''));
+  }catch(e){
+    restoreLayers();
+    showBusy('Die PDF konnte nicht erstellt werden ('+(e&&e.message||e)+').',null,true);
+  }
+  busy=false;
+}
+$('xall').addEventListener('click',exportAll);
+$('xmenu').addEventListener('click',()=>layerSets.length?exportEach():exportAll());
+$('xeach').addEventListener('click',exportEach);
+
+/* ---------- controls ---------- */
+fileIn.addEventListener('change',()=>{const fs=[...fileIn.files].map(f=>({name:f.name,blob:f}));fileIn.value='';openFiles(fs)});
+$('bigopen').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();fileIn.click()}});
+$('mode').addEventListener('click',()=>setMode(mode==='list'||only>=0?'grid':'list'));
+$('zi').addEventListener('click',()=>setZoom(zoom*1.25));
+$('zo').addEventListener('click',()=>setZoom(zoom/1.25));
+$('zv').addEventListener('click',()=>setZoom(1));
+$('close').addEventListener('click',closeAll);
+addEventListener('keydown',e=>{
+  if(!pages.length||e.target.closest('input'))return;
+  if(e.key==='Escape'){if(!$('lsheet').hidden)closeLayers();else if(!$('sheet').hidden)closeSheet();else if(only>=0)showAll(only,'list');return}
+  if(!$('sheet').hidden||!$('lsheet').hidden)return;
+  if(e.key==='+'||e.key==='=')setZoom(zoom*1.25);
+  else if(e.key==='-')setZoom(zoom/1.25);
+  else if(e.key==='0')setZoom(1);
+  else if(only>=0&&e.key==='ArrowRight')showOnly(only+1);
+  else if(only>=0&&e.key==='ArrowLeft')showOnly(only-1);
+});
+new ResizeObserver(()=>{if(pages.length)layout()}).observe(view);
+
+/* pinch to zoom */
+let pinch=null;
+const dist=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);
+view.addEventListener('touchstart',e=>{
+  if(e.touches.length!==2||!pages.length)return;
+  const r=view.getBoundingClientRect(),t=e.touches;
+  pinch={d:dist(t),x:(t[0].clientX+t[1].clientX)/2-r.left,y:(t[0].clientY+t[1].clientY)/2-r.top,k:1};
+  pagesEl.style.transformOrigin=(view.scrollLeft+pinch.x)+'px '+(view.scrollTop+pinch.y)+'px';
+},{passive:true});
+view.addEventListener('touchmove',e=>{
+  if(!pinch||e.touches.length!==2)return;
+  e.preventDefault();
+  pinch.k=Math.min(5/zoom,Math.max(.25/zoom,dist(e.touches)/pinch.d));
+  pagesEl.style.transform='scale('+pinch.k+')';
+},{passive:false});
+const endPinch=()=>{if(!pinch)return;const p=pinch;pinch=null;pagesEl.style.transform='';if(Math.abs(p.k-1)>.02)setZoom(zoom*p.k,p.x,p.y)};
+view.addEventListener('touchend',e=>{if(e.touches.length<2)endPinch()});
+view.addEventListener('touchcancel',endPinch);
+for(const g of['gesturestart','gesturechange'])document.addEventListener(g,e=>e.preventDefault());
+view.addEventListener('wheel',e=>{if(!e.ctrlKey||!pages.length)return;e.preventDefault();const r=view.getBoundingClientRect();setZoom(zoom*Math.exp(-e.deltaY/200),e.clientX-r.left,e.clientY-r.top)},{passive:false});
+
+/* drag and drop */
+let dc=0;
+addEventListener('dragenter',e=>{if([...(e.dataTransfer?.types||[])].includes('Files')){dc++;$('drop').hidden=false}});
+addEventListener('dragleave',()=>{if(--dc<=0){dc=0;$('drop').hidden=true}});
+addEventListener('dragover',e=>e.preventDefault());
+addEventListener('drop',e=>{e.preventDefault();dc=0;$('drop').hidden=true;const fs=[...(e.dataTransfer?.files||[])].map(f=>({name:f.name,blob:f}));if(fs.length)openFiles(fs)});
+
+/* keep the place when the page reloads */
+async function boot(d){
+  if(d&&d.t!=null)restore=d;
+  const last=await recall();
+  if(last&&last.length&&last.every(f=>f&&f.blob))openFiles(last,true);
+}
+boot({});
+const standalone=navigator.standalone||matchMedia('(display-mode: standalone)').matches;
+if(!standalone&&/iPhone|iPad|iPod/.test(navigator.userAgent))$('install').hidden=false;
+if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+}
+</script>
+</body>
+</html>
