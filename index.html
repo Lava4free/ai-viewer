@@ -85,6 +85,11 @@ svg{display:block;flex:none}
 .box canvas{width:100%;height:100%;display:block}
 .box:not(.done)::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,#fff 30%,#f3eef0 50%,#fff 70%);background-size:300% 100%;animation:sh 1.4s linear infinite}
 @keyframes sh{to{background-position:-300% 0}}
+.expand{position:absolute;right:8px;bottom:8px;z-index:2;width:44px;height:44px;min-width:44px;min-height:44px;padding:0;border-radius:12px;background:rgba(4,20,13,.78);color:#fff;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+.expand .is{display:none}
+body.single .expand .ie{display:none}
+body.single .expand .is{display:block}
+.grid-mode .expand{width:38px;height:38px;min-width:38px;min-height:38px;right:6px;bottom:6px;border-radius:10px}
 .miss{position:absolute;inset:0;display:grid;place-items:center;padding:8%;text-align:center;color:#5a4148;font-size:clamp(12px,2.6vw,15px);line-height:1.35;background:repeating-linear-gradient(45deg,#fff 0 14px,#fdf1f4 14px 28px)}
 .miss b{display:block;color:#04140d;font-size:1.1em;margin-bottom:4px}
 figcaption{font-size:13px;font-weight:600;color:var(--muted);text-align:center;padding-top:8px;font-variant-numeric:tabular-nums}
@@ -201,7 +206,7 @@ figcaption{font-size:13px;font-weight:600;color:var(--muted);text-align:center;p
     </svg>
     <ol class="steps">
       <li><b>1</b><span>Auf <strong>Datei öffnen</strong> tippen und die .ai-Datei in der Dateien-App, iCloud oder auf dem Gerät wählen.</span></li>
-      <li><b>2</b><span>Alle Zeichenflächen erscheinen untereinander. Über das <strong>Zeichenflächen-Menü</strong> oben wählst du eine einzelne aus.</span></li>
+      <li><b>2</b><span>Hat die Datei Ebenen, siehst du gleich jede Ebene als eigene Seite, so wie in der PDF. Mit dem Knopf <strong>unten rechts</strong> auf einer Seite machst du sie groß.</span></li>
       <li><b>3</b><span>Mit zwei Fingern oder mit + und − zoomen. Tippe auf die Prozentzahl, um wieder einzupassen.</span></li>
     </ol>
     <div class="install" id="install" hidden><strong>Als App installieren</strong>Tippe unten in Safari auf <b>Teilen</b> (Quadrat mit Pfeil) und dann auf <b>„Zum Home-Bildschirm“</b>. Danach startet der AI-Viewer wie eine App, auch ohne Internet.</div>
@@ -449,6 +454,8 @@ function layout(){
   $('mode').innerHTML=mode==='list'||single?ICON_GRID:ICON_LIST;
   $('mode').setAttribute('aria-label',mode==='list'||single?'Raster-Übersicht':'Alle untereinander');
   $('nav').hidden=!single;
+  document.body.classList.toggle('single',!!single);
+  for(const p of pages){const b=p.el.querySelector('.expand');if(b)b.setAttribute('aria-label',p===single?'Zurück zu allen Seiten':'Seite groß anzeigen')}
   if(single){$('navl').textContent=label(single)+' · '+(only+1)+' / '+pages.length;$('prev').disabled=only===0;$('next').disabled=only===pages.length-1}
   updateCount();rerender();
 }
@@ -490,6 +497,10 @@ function makeEl(p){
   const c=document.createElement('canvas');box.append(c);
   const cap=document.createElement('figcaption');
   cap.textContent=p.name?p.name+' · '+p.n+' von '+p.of:(p.ai?'Zeichenfläche ':'Seite ')+p.n+' von '+p.of;
+  const ex=document.createElement('button');ex.type='button';ex.className='expand';ex.setAttribute('aria-label','Seite groß anzeigen');
+  ex.innerHTML='<svg class="ie" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3h5v5M8 17H3v-5M17 3l-6 6M3 17l6-6"/></svg><svg class="is" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 9h-5V4M4 11h5v5M11 9l6-6M9 11l-6 6"/></svg>';
+  ex.addEventListener('click',e=>{e.stopPropagation();const i=pages.indexOf(p);if(i<0)return;if(only===i)showAll(i,'list');else showOnly(i)});
+  box.append(ex);
   fig.append(box,cap);
   p.c=c;p.box=box;fig._p=p;
   fig.addEventListener('click',()=>{if(mode==='grid'&&only<0)showOnly(pages.indexOf(p))});
@@ -586,7 +597,9 @@ async function openFiles(list,keep){
     }
   }
   setStatus('');refreshLayers();updateExport();
-  if(restore){const r=restore;restore=null;if(r.only>=0&&pages[r.only])only=r.only;layout();requestAnimationFrame(()=>{view.scrollTop=r.t||0;view.scrollLeft=r.l||0})}
+  const r=restore;restore=null;
+  if(layerSets.length)await enterLayerMode();
+  if(r){if(r.only>=0&&pages[r.only])only=r.only;layout();requestAnimationFrame(()=>{view.scrollTop=r.t||0;view.scrollLeft=r.l||0})}
   else layout();
 }
 
